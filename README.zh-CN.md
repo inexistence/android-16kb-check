@@ -6,7 +6,7 @@
 
 ## 运行检查
 
-需要 Python 3.10 或更高版本。克隆仓库后，在仓库根目录运行以下命令，并替换成自己的产物路径。脚本会根据 GitHub `origin` 找到最新的 Release 清单。
+需要 Python 3.10 或更高版本。克隆仓库或解压源码 ZIP 后，在源码目录运行以下命令，并替换成自己的产物路径。
 
 ```sh
 python3 check_16kb.py app-release.apk
@@ -25,7 +25,7 @@ python3 check_16kb.py --auto app-release.apk
 python3 check_16kb.py --google app-release.apk
 ```
 
-如果通过源码 ZIP 获取脚本，或仓库的 `origin` 不在 GitHub，可以用 `--github-repo OWNER/REPO` 或环境变量 `ANDROID_AAC_GITHUB_REPO` 指定信任的仓库。要固定版本，可以通过 `--manifest` 传入具体 Release 的清单 URL 或可信的本地清单：
+脚本依次使用 `--github-repo OWNER/REPO`、环境变量 `ANDROID_AAC_GITHUB_REPO` 或脚本仓库的 GitHub `origin` 查找 Release 清单。都未配置时，使用 `inexistence/android-16kb-check`，所以下载源码 ZIP 后也可以直接运行。要固定版本，可以用 `--manifest` 传入具体 Release 的清单 URL 或可信的本地清单。
 
 ```sh
 python3 check_16kb.py --manifest /path/to/manifest.json app-release.apk
@@ -33,7 +33,19 @@ python3 check_16kb.py --manifest /path/to/manifest.json app-release.apk
 
 使用 GitHub Release 清单时，`--auto` 优先从清单对应的固定 Release 下载 AAC。使用本地清单或普通 HTTPS 清单时，直接尝试 Google Range。Range 失败后会校验完整 SDK ZIP 的官方摘要，再核对提取出的 AAC 的 SHA-256。**校验通过后才会执行和缓存。**
 
-重复检查时复用已验证的缓存。清单取不到时，`--auto` 先尝试该清单对应的缓存，再尝试 Google 专用缓存。两份缓存都没有可用工具时，查询 Google SDK 索引并校验完整 ZIP。`--google` 只访问 Google SDK，并使用自己的缓存。`--offline` 只使用已验证的缓存。每个宿主平台和来源最多保留两条记录。默认目录为 macOS/Linux 上的 `${XDG_CACHE_HOME:-~/.cache}/android-aac` 和 Windows 上的 `%LOCALAPPDATA%\android-aac`。可用 `ANDROID_AAC_CACHE_DIR` 自定义。
+重复检查时复用已验证的缓存。清单取不到时，`--auto` 先尝试该清单对应的缓存，再尝试 Google 专用缓存。两份缓存都没有可用工具时，查询 Google SDK 索引并校验完整 ZIP。`--google` 只访问 Google SDK，并使用自己的缓存。单独使用 `--offline` 时只读取已验证的缓存。每个宿主平台和来源最多保留两条记录。默认目录为 macOS/Linux 上的 `${XDG_CACHE_HOME:-~/.cache}/android-aac` 和 Windows 上的 `%LOCALAPPDATA%\android-aac`。可用 `ANDROID_AAC_CACHE_DIR` 自定义。
+
+## 使用本地 AAC 离线检查
+
+在有网的电脑上下载源码，以及同一个 Release 里的对应平台 AAC 和 `manifest.json`，再复制到离线电脑。把 AAC 和清单放在同一个目录，脚本会自动找到清单并核对 SHA-256。
+
+```sh
+python3 check_16kb.py --aac ./aac-macosx-universal app-release.apk
+```
+
+使用 `--aac` 时，脚本无需网络或缓存。清单放在其他目录时，用 `--manifest` 指定路径。如果手上只有已信任的 AAC（例如本地 Android SDK 提供的 AAC），脚本会将其标记为用户提供，并显示文件的 SHA-256。
+
+## 支持的输入
 
 | 输入 | 检查范围 |
 | --- | --- |
@@ -45,7 +57,7 @@ python3 check_16kb.py --manifest /path/to/manifest.json app-release.apk
 
 ## 发布与验证
 
-GitHub Actions 每天在 UTC 03:17 检查 Google 官方 SDK 索引，也可以从默认分支手动触发。发现新版本，或现有版本的归档摘要变动时，发布流程会下载完整 ZIP，**先校验 Google 公布的大小与摘要，再提取 AAC**。归档未变的平台会从上一版 Release 复用 AAC，并重新核对 SHA-256。清单保留原始 Build Tools 版本号，也可能包含 SDK 预览版本。
+GitHub Actions 每周一在 UTC 03:17 检查 Google 官方 SDK 索引，也可以从默认分支手动触发。发现新版本，或现有版本的归档摘要变动时，发布流程会下载完整 ZIP，**先校验 Google 公布的大小与摘要，再提取 AAC**。归档未变的平台会从上一版 Release 复用 AAC，并重新核对 SHA-256。清单保留原始 Build Tools 版本号，也可能包含 SDK 预览版本。
 
 发布前分别在 Linux x86-64、macOS 和 Windows x86-64 上运行回归检查，macOS 还会确认可执行文件包含两种架构切片。三个平台均通过后才发布。每个 Release 包含三个可执行文件和 `manifest.json`。清单记录各平台的 Build Tools 版本、原始归档名、大小、归档校验算法及摘要、附件名，以及 AAC 的 SHA-256。
 
@@ -60,6 +72,6 @@ python3 -B check_16kb.py --manifest dist/manifest.json app-release.apk
 python3 -B prepare_release.py prepare next-dist --previous-dir dist
 ```
 
-生成发布候选会实际下载 SDK 归档。本地验证会运行当前宿主平台的 AAC。GitHub 定时任务可能延迟，公开仓库长时间无活动时可能需要重新启用定时任务。Google 原始二进制适用 SDK 的分发条款及相应组件的许可。
+生成发布候选会实际下载 SDK 归档。本地验证会运行当前宿主平台的 AAC。Google 原始二进制适用 SDK 的分发条款及相应组件的许可。
 
-参考资料：[Android 16 KB 兼容性指南](https://developer.android.com/guide/practices/page-sizes)、[Android SDK 条款](https://developer.android.com/studio/terms)、[GitHub 定时工作流](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule)。
+参考资料：[Android 16 KB 兼容性指南](https://developer.android.com/guide/practices/page-sizes)、[Android SDK 条款](https://developer.android.com/studio/terms)。

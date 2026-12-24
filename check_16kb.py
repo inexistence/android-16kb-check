@@ -15,7 +15,8 @@ import zipfile
 import zlib
 from pathlib import Path, PurePosixPath
 
-from aac_cache import AacError, acquire, acquire_auto
+from aac_cache import (AacError, acquire, acquire_auto, digest, host_identity, platform_key,
+                       read_manifest, verify_digest)
 
 ABI64 = {"arm64-v8a", "x86_64", "riscv64"}
 ARTIFACT_SUFFIXES = {".so", ".apk", ".aab", ".apks", ".apex"}
@@ -243,7 +244,10 @@ def print_result(report, metadata, as_json):
     if as_json:
         print(json.dumps({**report, "aac": metadata}, ensure_ascii=False, indent=2))
         return
-    if metadata:
+    if metadata.get("cache_status") == "local":
+        verification = "manifest verified" if metadata["manifest_verified"] else "user-supplied"
+        print(f"AAC {metadata['version']} ({verification}) SHA-256 {metadata['sha256']}")
+    elif metadata:
         print(f"AAC {metadata['version']} ({metadata['cache_status']}, "
               f"download: {metadata.get('download_mode', 'unknown')}) SHA-256 {metadata['sha256']}")
     if report["raw"]:
@@ -255,10 +259,32 @@ def print_result(report, metadata, as_json):
     print(f"16 KB compatibility: {report['status']}")
 
 
+def local_aac(path, manifest, workspace):
+    source = Path(path).expanduser().resolve()
+    if not source.is_file():
+        raise AacError(f"Local AAC executable not found: {source}")
+    binary = workspace / ("aac.exe" if os.name == "nt" else "aac")
+    shutil.copyfile(source, binary)
+    manifest_path = Path(manifest).expanduser() if manifest else source.with_name("manifest.json")
+    manifest_found = bool(manifest) or manifest_path.exists()
+    if manifest_found:
+        key = platform_key(*host_identity())
+        entry = read_manifest(manifest_path).get(key)
+        if entry is None:
+            raise AacError(f"Local manifest has no AAC for {key}")
+        verify_digest(binary, entry["sha256"])
+    else:
+        entry = {"version": source.name, "sha256": digest(binary)}
+    binary.chmod(0o755)
+    return binary, dict(entry, cache_status="local", manifest_verified=manifest_found)
+
+
 def standalone(args, workspace):
     metadata = {}
     try:
-        if args.source == "google":
+        if args.aac:
+            binary, metadata = local_aac(args.aac, args.manifest, workspace)
+        elif args.source == "google":
             binary, metadata = acquire(workspace, None, offline=args.offline)
         else:
             binary, metadata = acquire_auto(workspace, args.manifest, args.github_repo, offline=args.offline)
@@ -291,9 +317,12 @@ def main(argv=None):
     manifest = parser.add_mutually_exclusive_group()
     manifest.add_argument("--github-repo", help="Trusted GitHub owner/repository for the latest manifest")
     manifest.add_argument("--manifest", help="Trusted local manifest or HTTPS manifest URL")
-    parser.add_argument("--offline", action="store_true", help="Use only the verified AAC cache")
+    parser.add_argument("--aac", metavar="PATH", help="Run a local AAC with no downloads or cache access")
+    parser.add_argument("--offline", action="store_true", help="Disable downloads and use a local AAC or cache")
     parser.add_argument("--json", action="store_true", help="Print structured results")
     args = parser.parse_args(argv)
+    if args.aac and (args.source == "google" or args.github_repo):
+        parser.error("--aac cannot be combined with Google-only mode or --github-repo")
     if args.source == "google" and (args.github_repo or args.manifest):
         parser.error("Google-only mode does not accept --github-repo or --manifest")
     with tempfile.TemporaryDirectory(prefix="android-16kb-") as directory:

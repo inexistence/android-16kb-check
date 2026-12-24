@@ -8,9 +8,8 @@ Release assets contain the platform AAC executables and their SHA-256 manifest.
 
 ## Run a check
 
-Use Python 3.10 or later. Clone this repository and run these commands from
-its root, replacing the input paths with your artifacts. The script uses a
-GitHub `origin` to locate the latest release manifest.
+Use Python 3.10 or later. Clone this repository or extract its source ZIP,
+then run these commands from the source directory with your artifact paths.
 
 ```sh
 python3 check_16kb.py app-release.apk
@@ -29,9 +28,10 @@ python3 check_16kb.py --auto app-release.apk
 python3 check_16kb.py --google app-release.apk
 ```
 
-With a source ZIP or a non-GitHub clone, set `--github-repo OWNER/REPO` or set
-`ANDROID_AAC_GITHUB_REPO` to the repository you trust. To pin a release, pass its
-versioned manifest URL or a trusted local manifest:
+The GitHub repository is selected from `--github-repo OWNER/REPO`,
+`ANDROID_AAC_GITHUB_REPO`, or the GitHub `origin` of the script's clone, in that
+order. Without any of those, the script uses `inexistence/android-16kb-check`. To pin a release,
+pass its versioned manifest URL or a trusted local manifest:
 
 ```sh
 python3 check_16kb.py --manifest /path/to/manifest.json app-release.apk
@@ -47,10 +47,27 @@ Repeat runs use the verified AAC cache. If the manifest is unavailable,
 `--auto` first tries its manifest cache, then the Google-only cache. With
 neither cache available, it verifies the complete ZIP from the Google SDK
 index. `--google` only uses the Google SDK index and its own cache. Use
-`--offline` to require a verified cache. Each cache retains two entries per
-host and source. The cache lives under
+`--offline` without `--aac` to require a verified cache. Each cache retains two
+entries per host and source. The cache lives under
 `${XDG_CACHE_HOME:-~/.cache}/android-aac` on macOS/Linux and
 `%LOCALAPPDATA%\android-aac` on Windows. Set `ANDROID_AAC_CACHE_DIR` to override it.
+
+## Run with a local AAC
+
+For an offline machine with an empty cache, copy the source files, the AAC
+for that machine, and `manifest.json` from the same Release. Keep the AAC and
+manifest in the same directory. The script finds the manifest and verifies
+the AAC SHA-256 before running.
+
+```sh
+python3 check_16kb.py --aac ./aac-macosx-universal app-release.apk
+```
+
+`--aac` runs without network or cache access. Use `--manifest` if the local
+manifest is elsewhere. If you have only a trusted AAC, such as one from a
+local Android SDK, the script reports its SHA-256 as a user-supplied binary.
+
+## Supported inputs
 
 | Input | Checks |
 | --- | --- |
@@ -65,8 +82,8 @@ a 16 KB device or emulator.
 
 ## Release verification
 
-GitHub Actions checks the official SDK index every day at 03:17 UTC and can
-also be started manually from the default branch. A new version or a change
+GitHub Actions checks the official SDK index every Monday at 03:17 UTC. You
+can also run it manually on the default branch. A new version or a change
 to an existing archive checksum causes a full ZIP download. The publisher
 checks the Google archive size and digest **before extraction**. Unchanged
 platform binaries are reused from the previous release after rechecking
@@ -92,11 +109,8 @@ python3 -B prepare_release.py prepare next-dist --previous-dir dist
 ```
 
 Preparing a snapshot performs a real SDK download. Local verification executes
-the candidate for the current host. GitHub's scheduled runs can be delayed,
-and an inactive public repository may require schedules to be re-enabled.
-The SDK's distribution terms and component licenses apply to the original
-Google binaries.
+the candidate for the current host. The SDK's distribution terms and component
+licenses apply to the original Google binaries.
 
-Further reading: [Android 16 KB compatibility](https://developer.android.com/guide/practices/page-sizes),
-[Android SDK terms](https://developer.android.com/studio/terms) and
-[GitHub scheduled workflows](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule).
+Further reading: [Android 16 KB compatibility](https://developer.android.com/guide/practices/page-sizes)
+and [Android SDK terms](https://developer.android.com/studio/terms).

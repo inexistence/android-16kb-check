@@ -1,6 +1,7 @@
 import hashlib
 import io
 import json
+import os
 import tempfile
 import unittest
 from pathlib import Path
@@ -189,6 +190,50 @@ class AacDistributionTest(unittest.TestCase):
         manifest.assert_not_called()
         with self.assertRaisesRegex(aac.AacError, "offline cache"):
             aac.acquire(self.root / "three", self.manifest, cache, offline=True)
+
+    def test_manifest_repository_precedence(self):
+        with patch.dict(os.environ, clear=True), \
+                patch.object(aac, "__file__", str(self.root / "aac_cache.py")), \
+                patch.object(aac.subprocess, "check_output", return_value="") as origin:
+            self.assertIn("/inexistence/android-16kb-check/releases/", aac.manifest_source())
+            origin.assert_not_called()
+            (self.root / ".git").mkdir()
+            self.assertIn("/inexistence/android-16kb-check/releases/", aac.manifest_source())
+            origin.return_value = "https://git.example.invalid/company/project.git"
+            self.assertIn("/inexistence/android-16kb-check/releases/", aac.manifest_source())
+            origin.return_value = "git@github.com:fork/project.git"
+            self.assertIn("/fork/project/releases/", aac.manifest_source())
+            with patch.dict(os.environ, {"ANDROID_AAC_GITHUB_REPO": "env/project"}):
+                self.assertIn("/env/project/releases/", aac.manifest_source())
+                self.assertIn("/flag/project/releases/", aac.manifest_source(repository="flag/project"))
+
+    def test_local_aac_verifies_before_scanning_without_acquisition(self):
+        binary = self.root / "local-aac"
+        binary.write_bytes(self.binary)
+        report = {"status": "PASS", "checks": [], "notes": [], "raw": ""}
+        with patch.object(cli, "acquire_auto") as automatic, patch.object(cli, "acquire") as google, \
+                patch.object(cli, "scan", return_value=report) as scan, patch.object(cli, "print_result") as output:
+            inputs = ["--aac", str(binary), "app.apk"]
+            self.assertEqual(cli.main(inputs), 0)
+            self.assertTrue(output.call_args.args[1]["manifest_verified"])
+            override = self.root / "override.json"
+            override.write_bytes(self.manifest.read_bytes())
+            self.manifest.write_text("{}")
+            verified = [*inputs, "--manifest", str(override)]
+            self.assertEqual(cli.main(verified), 0)
+            self.assertTrue(output.call_args.args[1]["manifest_verified"])
+            self.assertEqual(cli.main(inputs), 2)
+            self.assertEqual(output.call_args.args[0]["status"], "INCOMPLETE")
+            override.replace(self.manifest)
+            binary.write_bytes(b"changed")
+            self.assertEqual(cli.main(inputs), 2)
+            self.assertEqual(output.call_args.args[0]["status"], "INCOMPLETE")
+            self.assertEqual(scan.call_count, 2)
+            self.manifest.unlink()
+            self.assertEqual(cli.main(inputs), 0)
+            self.assertFalse(output.call_args.args[1]["manifest_verified"])
+        automatic.assert_not_called()
+        google.assert_not_called()
 
     def test_source_aliases_select_the_expected_mode(self):
         with patch.object(cli, "standalone", return_value=0) as standalone:

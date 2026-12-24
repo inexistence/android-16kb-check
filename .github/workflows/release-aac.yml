@@ -2,7 +2,7 @@ name: Verify and release AAC
 
 on:
   schedule:
-    - cron: '17 3 * * *'
+    - cron: '17 3 * * MON'
   workflow_dispatch:
 
 permissions:

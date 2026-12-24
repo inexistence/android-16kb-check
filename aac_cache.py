@@ -27,6 +27,7 @@ INDEX = REPOSITORY + "repository2-1.xml"
 PACKAGE = re.compile(r"build-tools;(\d+)\.(\d+)\.(\d+)(?:-rc(\d+))?")
 SHA256 = re.compile(r"[a-f0-9]{64}")
 MAX_AAC_SIZE = 32 * 1024 * 1024
+DEFAULT_GITHUB_REPO = "inexistence/android-16kb-check"
 GITHUB_REPO = r"[A-Za-z0-9_-]+/[A-Za-z0-9_.-]+"
 RELEASE_TAG = r"[A-Za-z0-9_][A-Za-z0-9_.-]*"
 PLATFORMS = {
@@ -369,10 +370,11 @@ def manifest_source(location=None, repository=None):
             raise AacError("The manifest URL must use HTTPS")
         return location
     repository = repository or os.environ.get("ANDROID_AAC_GITHUB_REPO")
-    if not repository:
+    source_dir = Path(__file__).resolve().parent
+    if not repository and (source_dir / ".git").exists():
         try:
             origin = subprocess.check_output(
-                ["git", "-C", str(Path(__file__).resolve().parent), "remote", "get-url", "origin"],
+                ["git", "-C", str(source_dir), "remote", "get-url", "origin"],
                 stderr=subprocess.DEVNULL, text=True, timeout=5).strip()
         except (OSError, subprocess.SubprocessError):
             origin = ""
@@ -380,8 +382,7 @@ def manifest_source(location=None, repository=None):
                              r"([\w.-]+/[\w.-]+?)(?:\.git)?/?", origin)
         if match:
             repository = match[1]
-    if not repository:
-        raise ManifestUnavailable("No GitHub repository or manifest configured")
+    repository = repository or DEFAULT_GITHUB_REPO
     if not re.fullmatch(GITHUB_REPO, repository):
         raise AacError("Specify a trusted --github-repo OWNER/REPO or --manifest")
     return f"https://github.com/{repository}/releases/latest/download/manifest.json"
