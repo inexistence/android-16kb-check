@@ -1,0 +1,23 @@
+README.md
+  s_345386a5d68d87::t_3afda009454055 55-85
+README.zh-CN.md
+  s_345386a5d68d87::t_3afda009454055 38-63
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "54049e715debea97fec7dbed74c16d439adbc649",
+  "prompts": {},
+  "logical_commit_id": "54049e715debea97fec7dbed74c16d439adbc649",
+  "sessions": {
+    "s_345386a5d68d87": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2a623-c32e-7042-b743-6455bdfd0248",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "Jianbin <inexistenceorz@gmail.com>",
+      "total_additions": 57
+    }
+  }
+}
