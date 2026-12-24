@@ -35,6 +35,32 @@ python3 check_16kb.py --manifest /path/to/manifest.json app-release.apk
 
 重复检查时复用已验证的缓存。清单取不到时，`--auto` 先尝试该清单对应的缓存，再尝试 Google 专用缓存。两份缓存都没有可用工具时，查询 Google SDK 索引并校验完整 ZIP。`--google` 只访问 Google SDK，并使用自己的缓存。单独使用 `--offline` 时只读取已验证的缓存。每个宿主平台和来源最多保留两条记录。默认目录为 macOS/Linux 上的 `${XDG_CACHE_HOME:-~/.cache}/android-aac` 和 Windows 上的 `%LOCALAPPDATA%\android-aac`。可用 `ANDROID_AAC_CACHE_DIR` 自定义。
 
+## 直接运行 AAC
+
+从[同一个 Release](https://github.com/inexistence/android-16kb-check/releases/latest) 下载对应平台的 AAC 和 `manifest.json`。根据清单核对可执行文件的 SHA-256 后，运行对应命令。AAC 可以离线运行，无需 Python 或本仓库源码。
+
+**macOS**
+
+```sh
+chmod +x ./aac-macosx-universal
+./aac-macosx-universal app-release.apk
+```
+
+**Linux x86-64**
+
+```sh
+chmod +x ./aac-linux-x86_64
+./aac-linux-x86_64 app-release.apk
+```
+
+**Windows x86-64（PowerShell）**
+
+```powershell
+.\aac-windows-x86_64.exe .\app-release.apk
+```
+
+AAC 可以接收一个或多个 APK、ELF 文件（如 `libfoo.so`）或目录，并递归扫描目录。它会检查 APK 的 ZIP 对齐和 ELF 的 LOAD、RELRO。需要直接传入 AAB 或 APKS 时，可以使用下面的 Python 脚本。
+
 ## 使用本地 AAC 离线检查
 
 在有网的电脑上下载源码，以及同一个 Release 里的对应平台 AAC 和 `manifest.json`，再复制到离线电脑。把 AAC 和清单放在同一个目录，脚本会自动找到清单并核对 SHA-256。

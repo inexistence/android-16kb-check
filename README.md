@@ -52,6 +52,37 @@ entries per host and source. The cache lives under
 `${XDG_CACHE_HOME:-~/.cache}/android-aac` on macOS/Linux and
 `%LOCALAPPDATA%\android-aac` on Windows. Set `ANDROID_AAC_CACHE_DIR` to override it.
 
+## Run AAC directly
+
+Download the AAC executable for your platform and `manifest.json` from the
+[same Release](https://github.com/inexistence/android-16kb-check/releases/latest).
+Check the executable's SHA-256 against the manifest, then run the matching
+command. AAC can run offline without Python or this repository's source files.
+
+**macOS**
+
+```sh
+chmod +x ./aac-macosx-universal
+./aac-macosx-universal app-release.apk
+```
+
+**Linux x86-64**
+
+```sh
+chmod +x ./aac-linux-x86_64
+./aac-linux-x86_64 app-release.apk
+```
+
+**Windows x86-64 (PowerShell)**
+
+```powershell
+.\aac-windows-x86_64.exe .\app-release.apk
+```
+
+AAC accepts one or more APKs, ELF binaries such as `libfoo.so`, or directories
+to scan recursively. It checks APK ZIP alignment and ELF LOAD/RELRO. Use the
+Python script below for direct AAB and APKS inputs.
+
 ## Run with a local AAC
 
 For an offline machine with an empty cache, copy the source files, the AAC
