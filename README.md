@@ -1,0 +1,102 @@
+# Android 16 KB Check
+
+English | [简体中文](README.zh-CN.md)
+
+Check Android artifacts for 16 KB page-size compatibility using Google's
+App Alignment Checker (AAC). The Python source lives in this repository.
+Release assets contain the platform AAC executables and their SHA-256 manifest.
+
+## Run a check
+
+Use Python 3.10 or later. Clone this repository and run these commands from
+its root, replacing the input paths with your artifacts. The script uses a
+GitHub `origin` to locate the latest release manifest.
+
+```sh
+python3 check_16kb.py app-release.apk
+python3 check_16kb.py app-release.aab app-release.apks --json
+```
+
+On Windows, use `py -3 check_16kb.py app-release.apk`.
+
+| Mode | Source and verification |
+| --- | --- |
+| `--auto` / `--source auto` (default) | Read the GitHub Release manifest and prefer the matching Release asset. If the asset fails, try Google Range. Both paths check the same manifest SHA-256. |
+| `--google` / `--source google` | Use only Google's SDK index. On a cache miss, verify the complete ZIP against Google's checksum before extracting AAC. |
+
+```sh
+python3 check_16kb.py --auto app-release.apk
+python3 check_16kb.py --google app-release.apk
+```
+
+With a source ZIP or a non-GitHub clone, set `--github-repo OWNER/REPO` or set
+`ANDROID_AAC_GITHUB_REPO` to the repository you trust. To pin a release, pass its
+versioned manifest URL or a trusted local manifest:
+
+```sh
+python3 check_16kb.py --manifest /path/to/manifest.json app-release.apk
+```
+
+For a GitHub Release manifest, `--auto` uses the AAC asset from that same
+versioned release. With a local manifest or a non-Release URL, it goes directly
+to Google Range. If Range fails, the full SDK ZIP is checked against Google's
+archive checksum and the extracted AAC against the manifest's SHA-256. A
+binary must pass the relevant checks before it can run or enter the cache.
+
+Repeat runs use the verified AAC cache. If the manifest is unavailable,
+`--auto` first tries its manifest cache, then the Google-only cache. With
+neither cache available, it verifies the complete ZIP from the Google SDK
+index. `--google` only uses the Google SDK index and its own cache. Use
+`--offline` to require a verified cache. Each cache retains two entries per
+host and source. The cache lives under
+`${XDG_CACHE_HOME:-~/.cache}/android-aac` on macOS/Linux and
+`%LOCALAPPDATA%\android-aac` on Windows. Set `ANDROID_AAC_CACHE_DIR` to override it.
+
+| Input | Checks |
+| --- | --- |
+| APK or APK Set (`.apks`) | APK ZIP alignment and native ELF LOAD/RELRO |
+| AAB | Native ELF LOAD/RELRO across modules |
+| SO file or directory | Native ELF LOAD/RELRO; supported packages in directories are scanned recursively |
+
+APEX inputs also work when `deapexer` is available. AAB ZIP offsets are checked
+on the generated APKs. Exit codes are `0` for pass, `1` for incompatible, and
+`2` for incomplete. A static pass still leaves app behavior to be tested on
+a 16 KB device or emulator.
+
+## Release verification
+
+GitHub Actions checks the official SDK index every day at 03:17 UTC and can
+also be started manually from the default branch. A new version or a change
+to an existing archive checksum causes a full ZIP download. The publisher
+checks the Google archive size and digest **before extraction**. Unchanged
+platform binaries are reused from the previous release after rechecking
+their SHA-256. SDK preview revisions are eligible and are identified by
+their original Build Tools version in the manifest.
+
+Native regression checks run on Linux x86-64, macOS and Windows x86-64. The
+macOS executable is also checked for both architecture slices. A successful
+snapshot is published only after all three checks pass. Each Release contains
+three executables and `manifest.json`. The manifest records each platform's
+Build Tools version, original Google archive name, size, archive checksum
+algorithm and value, asset name, and AAC SHA-256.
+
+To verify locally without publishing:
+
+```sh
+python3 -B -m unittest discover -s tests
+python3 -B prepare_release.py prepare dist
+python3 -B prepare_release.py verify dist
+python3 -B check_16kb.py --manifest dist/manifest.json app-release.apk
+# Check the unchanged case against the previous local snapshot.
+python3 -B prepare_release.py prepare next-dist --previous-dir dist
+```
+
+Preparing a snapshot performs a real SDK download. Local verification executes
+the candidate for the current host. GitHub's scheduled runs can be delayed,
+and an inactive public repository may require schedules to be re-enabled.
+The SDK's distribution terms and component licenses apply to the original
+Google binaries.
+
+Further reading: [Android 16 KB compatibility](https://developer.android.com/guide/practices/page-sizes),
+[Android SDK terms](https://developer.android.com/studio/terms) and
+[GitHub scheduled workflows](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule).
