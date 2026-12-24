@@ -1,0 +1,36 @@
+README.md
+  s_345386a5d68d87::t_78c309beacbc6d 148-150
+  s_345386a5d68d87::t_c5e36acc285e95 6,8-44,54-56,58-64,71-74,86-87,99-100,110,125
+  s_345386a5d68d87::t_4f3fd63e197723 57,65-69
+  s_345386a5d68d87::t_383d4d38e3b229 70
+tests/test_aac.py
+  s_345386a5d68d87::t_78c309beacbc6d 331-350
+.github/workflows/release-aac.yml
+  s_345386a5d68d87::t_78c309beacbc6d 113,117
+  s_345386a5d68d87::t_4bf632bf86f873 114
+README.zh-CN.md
+  s_345386a5d68d87::t_c5e36acc285e95 5,7,9-10,12,36,38,40,43-44,47-49,61-103,107-108
+  s_345386a5d68d87::t_78c309beacbc6d 110
+  s_345386a5d68d87::t_4f3fd63e197723 51,59
+prepare_release.py
+  s_345386a5d68d87::t_78c309beacbc6d 110,114-118,123-138,166-168,177,179-180
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "a2d2b55a30db485d1dd121ae76f6d5e412c19040",
+  "prompts": {},
+  "logical_commit_id": "a2d2b55a30db485d1dd121ae76f6d5e412c19040",
+  "sessions": {
+    "s_345386a5d68d87": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2a623-c32e-7042-b743-6455bdfd0248",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "Jianbin <inexistenceorz@gmail.com>",
+      "total_additions": 185,
+      "total_deletions": 106
+    }
+  }
+}
