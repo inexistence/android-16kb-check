@@ -1,0 +1,20 @@
+tests/test_aac.py
+  s_345386a5d68d87::t_a259dc734a62c0 214-215
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "c8e01c442ac8c78fafc67d6e77c2e37104b7790c",
+  "prompts": {},
+  "logical_commit_id": "c8e01c442ac8c78fafc67d6e77c2e37104b7790c",
+  "sessions": {
+    "s_345386a5d68d87": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2a623-c32e-7042-b743-6455bdfd0248",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "Jianbin <inexistenceorz@gmail.com>"
+    }
+  }
+}
