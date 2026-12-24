@@ -211,7 +211,8 @@ class AacDistributionTest(unittest.TestCase):
         binary = self.root / "local-aac"
         binary.write_bytes(self.binary)
         report = {"status": "PASS", "checks": [], "notes": [], "raw": ""}
-        with patch.object(cli, "acquire_auto") as automatic, patch.object(cli, "acquire") as google, \
+        with patch.object(cli, "host_identity", return_value=aac.host_identity()), \
+                patch.object(cli, "acquire_auto") as automatic, patch.object(cli, "acquire") as google, \
                 patch.object(cli, "scan", return_value=report) as scan, patch.object(cli, "print_result") as output:
             inputs = ["--aac", str(binary), "app.apk"]
             self.assertEqual(cli.main(inputs), 0)
