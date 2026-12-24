@@ -3,6 +3,7 @@
 import argparse
 import json
 from pathlib import Path
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -11,6 +12,13 @@ import zipfile
 from aac_cache import (AacError, FETCH_ERRORS, PLATFORMS, candidates, digest,
                        download_verified_archive, extract_aac, fetch_index, host_identity,
                        platform_key, read_manifest, release_asset, verify_candidate, verify_digest)
+
+
+RUNNERS = {
+    "macosx-universal": "macos-latest",
+    "linux-x86_64": "ubuntu-latest",
+    "windows-x86_64": "windows-latest",
+}
 
 
 def latest_release(repository, directory):
@@ -44,6 +52,7 @@ def plan_release(index, previous):
 
 
 def prepare(output, repository=None, previous_dir=None):
+    """Stage a release and return the platforms with changed AAC, or None if up to date."""
     if output.exists():
         raise AacError(f"Output already exists: {output}")
     output.parent.mkdir(parents=True, exist_ok=True)
@@ -58,10 +67,11 @@ def prepare(output, repository=None, previous_dir=None):
         plan = plan_release(fetch_index(), previous)
         if all(unchanged for _, unchanged in plan.values()):
             print("All platform archives match the last release.")
-            return False
+            return None
         assets = work / "release"
         assets.mkdir()
         manifest = {}
+        changed_platforms = []
         for key, (candidate, unchanged) in plan.items():
             host, _ = PLATFORMS[key]
             asset = release_asset(key)
@@ -69,22 +79,41 @@ def prepare(output, repository=None, previous_dir=None):
             if unchanged:
                 if tag:
                     download_asset(repository, tag, asset, previous_dir)
-                archived = previous_dir / asset
-                verify_digest(archived, previous[key]["sha256"])
-                binary.write_bytes(archived.read_bytes())
+                checksum = previous[key]["sha256"]
+                shutil.copyfile(previous_dir / asset, binary)
+                verify_digest(binary, checksum)
             else:
                 print(f"Checking complete Google ZIP for {key}: {candidate['version']}", flush=True)
                 archive = download_verified_archive(candidate, work)
                 with zipfile.ZipFile(archive) as package:
                     extract_aac(package, binary, host)
                 archive.unlink()
-            manifest[key] = dict(candidate, sha256=digest(binary), asset=asset)
+                checksum = digest(binary)
+                if checksum != previous.get(key, {}).get("sha256"):
+                    changed_platforms.append(key)
+            manifest[key] = dict(candidate, sha256=checksum, asset=asset)
         (assets / "manifest.json").write_text(
             json.dumps({"schema_version": 1, "platforms": manifest}, indent=2, sort_keys=True) + "\n",
             encoding="utf-8")
         assets.rename(output)
     print(f"Prepared {output}")
-    return True
+    return changed_platforms
+
+
+def write_workflow_outputs(path, changed_platforms):
+    runners = [RUNNERS[key] for key in changed_platforms or []]
+    ready = "true" if changed_platforms is not None else "false"
+    with path.open("a", encoding="utf-8") as stream:
+        stream.write(f"release_ready={ready}\nrunners={json.dumps(runners)}\n")
+
+
+def verify_assets(directory):
+    manifest = read_manifest(directory / "manifest.json")
+    if set(manifest) != set(PLATFORMS):
+        raise AacError("Release manifest must contain all AAC platforms")
+    for entry in manifest.values():
+        verify_digest(directory / entry["asset"], entry["sha256"])
+    print("Verified SHA-256 for all release assets.")
 
 
 def verify_release(directory):
@@ -110,14 +139,20 @@ def main():
     source = build.add_mutually_exclusive_group()
     source.add_argument("--github-repo", help="Use the current release as the previous snapshot")
     source.add_argument("--previous-dir", type=Path, help="Use a previous local release directory")
-    check = commands.add_parser("verify")
-    check.add_argument("directory", type=Path)
+    build.add_argument("--github-output", type=Path, help="Append release and runner outputs for GitHub Actions")
+    for command in ("verify", "verify-assets"):
+        check = commands.add_parser(command)
+        check.add_argument("directory", type=Path)
     args = parser.parse_args()
     try:
         if args.command == "prepare":
-            prepare(args.directory, args.github_repo, args.previous_dir)
-        else:
+            changed_platforms = prepare(args.directory, args.github_repo, args.previous_dir)
+            if args.github_output is not None:
+                write_workflow_outputs(args.github_output, changed_platforms)
+        elif args.command == "verify":
             verify_release(args.directory)
+        else:
+            verify_assets(args.directory)
     except FETCH_ERRORS as error:
         print(f"AAC release check failed: {error}", file=sys.stderr)
         return 1

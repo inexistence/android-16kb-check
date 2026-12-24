@@ -262,7 +262,7 @@ class AacDistributionTest(unittest.TestCase):
         with patch.dict(publisher.PLATFORMS, {"macosx-universal": ("macosx", "arm64")}, clear=True), \
                 patch.object(publisher, "fetch_index"), patch.object(publisher, "candidates", return_value=[package]), \
                 patch.object(publisher, "download_verified_archive") as download:
-            self.assertFalse(publisher.prepare(self.root / "release", previous_dir=prior))
+            self.assertIsNone(publisher.prepare(self.root / "release", previous_dir=prior))
         self.assertFalse((self.root / "release").exists())
         download.assert_not_called()
 
@@ -272,6 +272,61 @@ class AacDistributionTest(unittest.TestCase):
         with patch.dict(publisher.PLATFORMS, {"macosx-universal": ("macosx", "arm64")}, clear=True), \
                 patch.object(publisher, "candidates", return_value=[current]):
             self.assertEqual(publisher.plan_release(b"index", previous), {"macosx-universal": (current, False)})
+
+    def test_publisher_selects_runners_by_aac_digest(self):
+        linux = "linux-x86_64"
+        for scenario, use_previous, new_linux_binary, expected_platforms in (
+                ("first", False, self.binary, list(publisher.PLATFORMS)),
+                ("one changed AAC", True, b"updated linux AAC", [linux]),
+                ("archive metadata only", True, self.binary, [])):
+            with self.subTest(scenario=scenario), tempfile.TemporaryDirectory(dir=self.root) as directory:
+                work = Path(directory)
+                previous = work / "previous"
+                previous.mkdir()
+                packages = {
+                    host: dict(self.entry, archive=f"build-tools_r38-rc2_{host}.zip")
+                    for host, _ in publisher.PLATFORMS.values()
+                }
+                for package in packages.values():
+                    del package["asset"], package["sha256"]
+                if use_previous:
+                    entries = {}
+                    for key, (host, _) in publisher.PLATFORMS.items():
+                        asset = aac.release_asset(key)
+                        entries[key] = dict(packages[host], asset=asset, sha256=self.entry["sha256"])
+                        (previous / asset).write_bytes(self.binary)
+                    (previous / "manifest.json").write_text(json.dumps(
+                        {"schema_version": 1, "platforms": entries}), encoding="utf-8")
+                    packages["linux"]["archive_checksum"] = "0" * 40
+
+                def download(package, staging):
+                    host = next(host for host, candidate in packages.items() if candidate == package)
+                    archive = staging / "build-tools.zip"
+                    with zipfile.ZipFile(archive, "w") as contents:
+                        binary = new_linux_binary if host == "linux" else self.binary
+                        contents.writestr(aac.executable_name(host), binary)
+                    return archive
+
+                output = work / "release"
+                with patch.object(publisher, "fetch_index"), \
+                        patch.object(publisher, "candidates", side_effect=lambda index, host, arch: [packages[host]]), \
+                        patch.object(publisher, "download_verified_archive", side_effect=download) as fetch:
+                    changed = publisher.prepare(output, previous_dir=previous if use_previous else None)
+                self.assertEqual(changed, expected_platforms)
+                self.assertEqual(fetch.call_count, 1 if use_previous else len(publisher.PLATFORMS))
+                manifest = aac.read_manifest(output / "manifest.json")
+                self.assertEqual(manifest[linux]["archive_checksum"], packages["linux"]["archive_checksum"])
+                self.assertEqual(manifest[linux]["sha256"], hashlib.sha256(new_linux_binary).hexdigest())
+                github_output = work / "github-output"
+                publisher.write_workflow_outputs(github_output, changed)
+                values = dict(line.split("=", 1) for line in github_output.read_text().splitlines())
+                self.assertEqual(values["release_ready"], "true")
+                self.assertEqual(json.loads(values["runners"]), [publisher.RUNNERS[key] for key in expected_platforms])
+                publisher.verify_assets(output)
+                if use_previous:
+                    (output / aac.release_asset("windows-x86_64")).write_bytes(b"corrupted reused AAC")
+                    with self.assertRaisesRegex(aac.AacError, "SHA-256"):
+                        publisher.verify_assets(output)
 
     def test_download_rejects_http_requests_and_redirects(self):
         with self.assertRaisesRegex(aac.AacError, "require HTTPS"):

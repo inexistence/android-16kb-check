@@ -90,10 +90,14 @@ platform binaries are reused from the previous release after rechecking
 their SHA-256. SDK preview revisions are eligible and are identified by
 their original Build Tools version in the manifest.
 
-Native regression checks run on Linux x86-64, macOS and Windows x86-64. The
-macOS executable is also checked for both architecture slices. A successful
-snapshot is published only after all three checks pass. Each Release contains
-three executables and `manifest.json`. The manifest records each platform's
+The first release runs native regression checks on Linux x86-64, macOS and
+Windows x86-64. Subsequent releases run the three ELF test cases only on
+platforms whose AAC SHA-256 changed. The macOS job also checks both
+architecture slices. A Build Tools archive change with the same AAC digest
+updates the manifest without starting a native runner for that platform.
+The workflow publishes after the required runner checks pass and it verifies
+the SHA-256 of every staged AAC. Each Release contains three executables and
+`manifest.json`. The manifest records each platform's
 Build Tools version, original Google archive name, size, archive checksum
 algorithm and value, asset name, and AAC SHA-256.
 
@@ -103,6 +107,7 @@ To verify locally without publishing:
 python3 -B -m unittest discover -s tests
 python3 -B prepare_release.py prepare dist
 python3 -B prepare_release.py verify dist
+python3 -B prepare_release.py verify-assets dist
 python3 -B check_16kb.py --manifest dist/manifest.json app-release.apk
 # Check the unchanged case against the previous local snapshot.
 python3 -B prepare_release.py prepare next-dist --previous-dir dist
