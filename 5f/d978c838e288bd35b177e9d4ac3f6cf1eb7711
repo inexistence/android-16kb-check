@@ -1,0 +1,47 @@
+README.md
+  s_345386a5d68d87::t_7275e3923de04d 115
+  s_345386a5d68d87::t_eddeccd40537c3 58-60,63,66-68
+  s_345386a5d68d87::t_fb841dc2225c6e 70-71
+  s_345386a5d68d87::t_22f92782b57630 32-33,50-51,85-86
+  s_345386a5d68d87::t_a57e3b6e1ae492 11-12,31,34,55-57,61-62,64-65
+  s_345386a5d68d87::t_e57c40851dd6d9 112-113,116
+  s_345386a5d68d87::t_d4b96277b14406 69,114
+tests/test_aac.py
+  s_345386a5d68d87::t_22f92782b57630 196,198-200
+  s_345386a5d68d87::t_eddeccd40537c3 218-222,225-227,229,232-234
+  s_345386a5d68d87::t_fb841dc2225c6e 4,193-195,197,201-217,223-224,228,230-231,235-236
+.github/workflows/release-aac.yml
+  s_345386a5d68d87::t_22f92782b57630 5
+check_16kb.py
+  s_345386a5d68d87::t_eddeccd40537c3 268-270,272,279
+  s_345386a5d68d87::t_4991906ea7e3d2 18-19,247-250,262-267,271,273-278,280-281,285-287,320-321,324-325
+README.zh-CN.md
+  s_345386a5d68d87::t_22f92782b57630 28,60
+  s_345386a5d68d87::t_fb841dc2225c6e 48-49
+  s_345386a5d68d87::t_e57c40851dd6d9 75,77
+  s_345386a5d68d87::t_a57e3b6e1ae492 9,36-39,41-42,44-45
+  s_345386a5d68d87::t_eddeccd40537c3 40,43,46
+  s_345386a5d68d87::t_442aec34f7dd8d 47
+aac_cache.py
+  s_345386a5d68d87::t_a57e3b6e1ae492 30,385
+  s_345386a5d68d87::t_22f92782b57630 373-374,377
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "5fd978c838e288bd35b177e9d4ac3f6cf1eb7711",
+  "prompts": {},
+  "logical_commit_id": "5fd978c838e288bd35b177e9d4ac3f6cf1eb7711",
+  "sessions": {
+    "s_345386a5d68d87": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2a623-c32e-7042-b743-6455bdfd0248",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "Jianbin <huangjianbin@imo.im>",
+      "total_additions": 152,
+      "total_deletions": 51
+    }
+  }
+}
