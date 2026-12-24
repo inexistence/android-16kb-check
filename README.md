@@ -90,6 +90,10 @@ platform binaries are reused from the previous release after rechecking
 their SHA-256. SDK preview revisions are eligible and are identified by
 their original Build Tools version in the manifest.
 
+The scheduled run also checks the age of the latest commit on `main`. A
+separate job pushes an empty commit only if it is older than 45 days.
+Manual runs skip this job.
+
 The first release runs native regression checks on Linux x86-64, macOS and
 Windows x86-64. Subsequent releases run the three ELF test cases only on
 platforms whose AAC SHA-256 changed. The macOS job also checks both

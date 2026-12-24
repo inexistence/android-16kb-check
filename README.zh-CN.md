@@ -59,6 +59,8 @@ python3 check_16kb.py --aac ./aac-macosx-universal app-release.apk
 
 GitHub Actions 每周一在 UTC 03:17 检查 Google 官方 SDK 索引，也可以从默认分支手动触发。发现新版本，或现有版本的归档摘要变动时，发布流程会下载完整 ZIP，**先校验 Google 公布的大小与摘要，再提取 AAC**。归档未变的平台会从上一版 Release 复用 AAC，并重新核对 SHA-256。清单保留原始 Build Tools 版本号，也可能包含 SDK 预览版本。
 
+每周定时运行时，单独的保活 job 会检查 `main` 的最新提交，只有超过 45 天才推送一个空提交。手动运行会跳过这个 job。
+
 首次发布会在 Linux x86-64、macOS 和 Windows x86-64 上验证。后续只为 AAC 的 SHA-256 发生变化的平台启动 runner，继续运行三个 ELF 样本。macOS job 还会确认可执行文件包含两种架构切片。如果 Build Tools 归档变了但 AAC 摘要相同，只更新清单里的归档信息。所需 runner 验证通过后，发布流程还会再次核对所有待发布 AAC 的 SHA-256。每个 Release 包含三个可执行文件和 `manifest.json`。清单记录各平台的 Build Tools 版本、原始归档名、大小、归档校验算法及摘要、附件名，以及 AAC 的 SHA-256。
 
 在本地验证流程时，可以执行以下命令：
