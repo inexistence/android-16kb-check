@@ -434,11 +434,13 @@ def release_manifest(source):
     try:
         if latest:
             repository = latest[1]
-            release = read_json(f"https://api.github.com/repos/{repository}/releases/latest", 1024 * 1024)
-            tag = release.get("tag_name") if isinstance(release, dict) else None
-            if not isinstance(tag, str) or not re.fullmatch(RELEASE_TAG, tag):
-                raise AacError("Invalid GitHub release tag")
-            base = f"https://github.com/{repository}/releases/download/{tag}"
+            releases_url = f"https://github.com/{repository}/releases"
+            with open_https(releases_url + "/latest", timeout=20) as release:
+                target = release.geturl()
+            tag = re.fullmatch(rf"{re.escape(releases_url)}/tag/({RELEASE_TAG})", target, re.IGNORECASE)
+            if not tag:
+                raise ManifestUnavailable("GitHub repository has no resolvable latest AAC release")
+            base = f"{releases_url}/download/{tag[1]}"
             return read_manifest(base + "/manifest.json"), base
         return read_manifest(source), pinned[1] if pinned else None
     except (OSError, http.client.HTTPException) as error:

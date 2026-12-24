@@ -58,8 +58,10 @@ class AacDistributionTest(unittest.TestCase):
         return response
 
     def github_response(self, request, timeout):
-        if request == f"https://api.github.com/repos/{self.repo}/releases/latest":
-            return Response(b'{"tag_name":"aac-456-1"}')
+        if request == f"https://github.com/{self.repo}/releases/latest":
+            response = Response()
+            response.geturl = lambda: f"https://github.com/{self.repo}/releases/tag/aac-456-1"
+            return response
         if request == self.release_base + "/manifest.json":
             return Response(self.manifest.read_bytes())
         if request == self.release_base + "/aac-macosx-universal":
@@ -78,6 +80,15 @@ class AacDistributionTest(unittest.TestCase):
         self.assertEqual([call.args[0] for call in download.call_args_list].count(
             self.release_base + "/aac-macosx-universal"), 1)
         verify.assert_called_once()
+
+    def test_latest_release_redirect_must_stay_in_the_configured_repository(self):
+        source = f"https://github.com/{self.repo}/releases/latest/download/manifest.json"
+        response = Response()
+        response.geturl = lambda: "https://github.com/other/project/releases/tag/aac-456-1"
+        with patch.object(aac, "open_https", return_value=response) as download:
+            with self.assertRaises(aac.ManifestUnavailable):
+                aac.release_manifest(source)
+        download.assert_called_once_with(f"https://github.com/{self.repo}/releases/latest", timeout=20)
 
     def test_auto_falls_back_to_google_range_with_the_same_digest(self):
         for wrong_binary in (False, True):
