@@ -328,6 +328,26 @@ class AacDistributionTest(unittest.TestCase):
                     with self.assertRaisesRegex(aac.AacError, "SHA-256"):
                         publisher.verify_assets(output)
 
+    def test_release_title_and_notes_use_build_tools_versions(self):
+        entries = {key: dict(self.entry, asset=aac.release_asset(key)) for key in publisher.PLATFORMS}
+        notes = self.root / "notes.md"
+        for versions_match in (True, False):
+            with self.subTest(versions_match=versions_match):
+                if not versions_match:
+                    entries["linux-x86_64"]["version"] = "build-tools;38.0.0-rc3"
+                self.manifest.write_text(json.dumps(
+                    {"schema_version": 1, "platforms": entries}), encoding="utf-8")
+                title = publisher.write_release_notes(self.root, notes)
+                body = notes.read_text(encoding="utf-8")
+                self.assertIn("`manifest.json`", body)
+                if versions_match:
+                    self.assertEqual(title, "AAC from Build Tools 38.0.0-rc2")
+                else:
+                    self.assertEqual(title, "AAC from multiple Build Tools versions")
+                    for key, entry in entries.items():
+                        version = entry["version"].removeprefix("build-tools;")
+                        self.assertIn(f"| `{key}` | `{version}` |", body)
+
     def test_download_rejects_http_requests_and_redirects(self):
         with self.assertRaisesRegex(aac.AacError, "require HTTPS"):
             aac.open_https("http://example.invalid/manifest.json", timeout=1)

@@ -107,13 +107,33 @@ def write_workflow_outputs(path, changed_platforms):
         stream.write(f"release_ready={ready}\nrunners={json.dumps(runners)}\n")
 
 
-def verify_assets(directory):
+def read_release_manifest(directory):
     manifest = read_manifest(directory / "manifest.json")
     if set(manifest) != set(PLATFORMS):
         raise AacError("Release manifest must contain all AAC platforms")
-    for entry in manifest.values():
+    return manifest
+
+
+def verify_assets(directory):
+    for entry in read_release_manifest(directory).values():
         verify_digest(directory / entry["asset"], entry["sha256"])
     print("Verified SHA-256 for all release assets.")
+
+
+def write_release_notes(directory, notes_file):
+    manifest = read_release_manifest(directory)
+    versions = {key: manifest[key]["version"].removeprefix("build-tools;") for key in PLATFORMS}
+    unique_versions = set(versions.values())
+    notes = ["Prebuilt App Alignment Checker (AAC) for macOS, Linux x86-64, and Windows x86-64."]
+    if len(unique_versions) == 1:
+        title = f"AAC from Build Tools {next(iter(unique_versions))}"
+    else:
+        title = "AAC from multiple Build Tools versions"
+        notes.extend(["", "| Platform | Build Tools version |", "| --- | --- |"])
+        notes.extend(f"| `{key}` | `{version}` |" for key, version in versions.items())
+    notes.extend(["", "See `manifest.json` for the original SDK archives and SHA-256 checksums."])
+    notes_file.write_text("\n".join(notes) + "\n", encoding="utf-8")
+    return title
 
 
 def verify_release(directory):
@@ -143,6 +163,9 @@ def main():
     for command in ("verify", "verify-assets"):
         check = commands.add_parser(command)
         check.add_argument("directory", type=Path)
+    notes = commands.add_parser("release-notes")
+    notes.add_argument("directory", type=Path)
+    notes.add_argument("notes_file", type=Path)
     args = parser.parse_args()
     try:
         if args.command == "prepare":
@@ -151,8 +174,10 @@ def main():
                 write_workflow_outputs(args.github_output, changed_platforms)
         elif args.command == "verify":
             verify_release(args.directory)
-        else:
+        elif args.command == "verify-assets":
             verify_assets(args.directory)
+        else:
+            print(write_release_notes(args.directory, args.notes_file))
     except FETCH_ERRORS as error:
         print(f"AAC release check failed: {error}", file=sys.stderr)
         return 1

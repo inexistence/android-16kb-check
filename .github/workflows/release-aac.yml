@@ -110,7 +110,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           tag="aac-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          notes="$RUNNER_TEMP/aac-release-notes.md"
+          title=$(python3 -B prepare_release.py release-notes dist "$notes")
           gh release create "$tag" dist/manifest.json dist/aac-macosx-universal dist/aac-linux-x86_64 dist/aac-windows-x86_64.exe \
             --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --latest \
-            --title "Verified AAC snapshot $GITHUB_RUN_ID" \
-            --notes "Exact Google SDK archive versions, archive checksums and AAC SHA-256 hashes are in manifest.json."
+            --title "$title" --notes-file "$notes"
